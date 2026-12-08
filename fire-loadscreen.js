@@ -10,25 +10,23 @@ if (!canvas) {
         let height = canvas.height = window.innerHeight;
 
         const burnDensitySequence = ['▓', '@', '%', '#', '0', '8', '+', '=', '-', ':', '.', ' '];
-        const fontSize = 20; 
+        const fontSize = 20;
 
         ctx.font = `bold ${fontSize}px monospace`;
         const charWidth = Math.ceil(ctx.measureText("M").width);
         const charHeight = fontSize;
 
-        // texture atlas prerendering
-
+        // every char at every color step, drawn once and blitted per particle
         const cacheCanvas = document.createElement('canvas');
         const cacheCtx = cacheCanvas.getContext('2d');
         const numChars = burnDensitySequence.length;
-        const numSteps = 11; // 0 to 10 color steps
+        const numSteps = 11;
 
         cacheCanvas.width = numChars * charWidth;
         cacheCanvas.height = numSteps * charHeight;
         cacheCtx.font = `bold ${fontSize}px monospace`;
         cacheCtx.textBaseline = "top";
 
-        // Pre render all characters at all color phases onto a hidden canvas
         for (let step = 0; step < numSteps; step++) {
             const life = step / 10;
             const alpha = (life < 0.3) ? (life / 0.3) : 1.0;
@@ -52,7 +50,7 @@ if (!canvas) {
         const MIN_LOAD_DURATION = 2500;
         const MAX_PARTICLES_INITIAL = 350;
         const MAX_PARTICLES_FULL = 1200;
-        const PARTICLE_RAMP_TIME = 1000; // milliseconds to reach full capacity
+        const PARTICLE_RAMP_TIME = 1000;
 
         const particles = [];
         const loaderParticles = []; 
@@ -60,7 +58,6 @@ if (!canvas) {
 
         window.addEventListener('load', () => {
             pageLoadTime = Date.now();
-            // Show content 1 second after page loads
             setTimeout(() => {
                 const siteRoot = document.querySelector('.site-root');
                 if (siteRoot) {
@@ -130,19 +127,18 @@ if (!canvas) {
             progress = (progressTime / 2500) * 99;
             
             if (isPageLoaded && elapsedTime >= MIN_LOAD_DURATION) {
-                function finish_loading() {
+                function finishLoading() {
                     progress = 100;
                     phase = 'burning';
                     burnStartTime = Date.now();
                     convertLoaderToParticles();
                 }
 
-                setTimeout(finish_loading, 500);
+                setTimeout(finishLoading, 500);
                 return;
             }
             
             if (isPageLoaded && progress < 100) {
-                const remainingTime = MIN_LOAD_DURATION - elapsedTime;
                 progress = elapsedTime/MIN_LOAD_DURATION; 
                 progress = Math.max(progress, Math.min(elapsedTime / 2500 * 100, 100));
             }
@@ -171,13 +167,12 @@ if (!canvas) {
             
             if (canSpawn <= 0) return;
 
-            // Calculate potential spawn positions
             const potentialPositions = [];
             for (let x = 0; x < width; x += stepX) {
                 potentialPositions.push(x);
             }
 
-            // If we have fewer particles to spawn than positions, evenly distribute across screen
+            // not enough budget for every column, so thin them out evenly
             if (canSpawn < potentialPositions.length) {
                 const skipFactor = Math.ceil(potentialPositions.length / canSpawn);
                 for (let i = 0; i < potentialPositions.length && particles.length < maxParticles; i += skipFactor) {
@@ -197,7 +192,6 @@ if (!canvas) {
                     });
                 }
             } else {
-                // Normal spawn when we have plenty of room
                 for (let x = 0; x < width && particles.length < maxParticles; x += stepX) {
                     if (Math.random() > 0.4) continue;
                     let randomX = x + (Math.random() * stepX);
@@ -239,33 +233,31 @@ if (!canvas) {
                 return;
             }
 
-            // Draw black canvas 
             ctx.clearRect(0, 0, width, height);
 
             if (phase === 'burning') {
                 waveTime += 1.0; 
                 burnLineY += 4.5; 
 
-                // moving black mask
+                // black mask below the wave
                 ctx.fillStyle = '#000000';
                 ctx.beginPath();
                 ctx.moveTo(0, height);
 
-                // Map across the screen to create the waving edge
                 for (let x = 0; x <= width; x += 30) {
                     const waveY = getWaveHeightAt(x, burnLineY);
                     ctx.lineTo(x, Math.max(0, waveY) | 0);
                 }
 
-                ctx.lineTo(width, height); // Connect to the bottom right corner
+                ctx.lineTo(width, height);
                 ctx.closePath();
-                ctx.fill(); // Fills only the unburned area from the wave down to the floor
+                ctx.fill();
 
                 if (burnLineY < height + 150) {
                     spawnFireEmberRow();
                 }
             }
-            // batch processing embers with atlas
+
             for (let i = particles.length - 1; i >= 0; i--) {
                 let p = particles[i];
                 p.life -= p.decay;
@@ -285,20 +277,18 @@ if (!canvas) {
                 let colorStep = Math.floor(p.life * 10);
                 colorStep = Math.max(0, Math.min(10, colorStep));
 
-                // Replace image blitting
                 ctx.drawImage(
                     cacheCanvas,
-                    charIdx * charWidth,      // Src x matching the character string
-                    colorStep * charHeight,   // Src y matching color & opacity phase 
-                    charWidth, charHeight,    // Src dimension bounds
-                    p.x | 0, p.y | 0,         // Int screen target
-                    charWidth, charHeight     // Target bounds
+                    charIdx * charWidth,
+                    colorStep * charHeight,
+                    charWidth, charHeight,
+                    p.x | 0, p.y | 0,
+                    charWidth, charHeight
                 );
             }
 
-            // loading bar with atlas blitting
             let elementsRemaining = false;
-            ctx.fillStyle = '#ffffff'; // Fallback for unburnt loader text elements
+            ctx.fillStyle = '#ffffff';
             ctx.font = `bold ${fontSize}px monospace`;
             ctx.textBaseline = "top";
 

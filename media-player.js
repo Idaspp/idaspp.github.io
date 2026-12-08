@@ -1,13 +1,11 @@
 (function(){
-  // Config
   const USERNAME = 'Idaspp';
   const REPO_NAME = 'Favourite_Songs';
-  const BAR_TOTAL_STEPS = 12; // Num dashes not including the current pos circle
+  const BAR_LEN = 12;
 
-  // Create player container
-  const playerContainer = document.createElement('div');
-  playerContainer.id = 'media-player';
-  playerContainer.style.cssText = `
+  const box = document.createElement('div');
+  box.id = 'media-player';
+  box.style.cssText = `
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -16,298 +14,179 @@
     font-family: var(--font-body);
   `;
 
-  const DividerBar = document.createElement('div');
-  DividerBar.id = 'DividerBar';
-  DividerBar.style.cssText = `
+  const line = document.createElement('div');
+  line.id = 'DividerBar';
+  line.style.cssText = `
     font-size: 24px;
-    margin-bottom: 0px;
     letter-spacing: 2px;
     font-family: var(--font-body);
     opacity: 0.6;
     color: hsl(var(--foreground));
   `;
-  DividerBar.textContent = '─────────────';
+  line.textContent = '─────────────';
 
-  // Create controls row
-  const controlsRow = document.createElement('div');
-  controlsRow.className = 'controls-row';
-  controlsRow.style.cssText = `
-    display: flex;
-    justify-content: center;
-    gap: 25px;
-    margin-bottom: 0px;
-  `;
+  const buttonRow = document.createElement('div');
+  buttonRow.className = 'controls-row';
+  buttonRow.style.cssText = 'display: flex; justify-content: center; gap: 25px;';
 
-  // Create buttons
-  const backBtn = document.createElement('button');
-  backBtn.id = 'backBtn';
-  backBtn.className = 'control-btn';
-  backBtn.textContent = '<<';
-  backBtn.title = 'Back 5s';
-  backBtn.style.cssText = `
-    background: none;
-    border: none;
-    color: hsl(var(--foreground));
-    font-family: var(--font-body);
-    font-size: 28px;
-    padding: 0;
-    cursor: pointer;
-    transition: transform 100ms ease;
-  `;
+  function makeBtn(id, label, title) {
+    const btn = document.createElement('button');
+    btn.id = id;
+    btn.className = 'control-btn';
+    btn.textContent = label;
+    btn.title = title;
+    btn.style.cssText = `
+      background: none;
+      border: none;
+      color: hsl(var(--foreground));
+      font-family: var(--font-body);
+      font-size: 28px;
+      padding: 0;
+      cursor: pointer;
+      transition: transform 100ms ease;
+    `;
+    btn.addEventListener('mouseenter', () => { btn.style.transform = 'scale(0.95)'; });
+    btn.addEventListener('mouseleave', () => { btn.style.transform = 'scale(1)'; });
+    buttonRow.appendChild(btn);
+    return btn;
+  }
 
-  const playPauseBtn = document.createElement('button');
-  playPauseBtn.id = 'playPauseBtn';
-  playPauseBtn.className = 'control-btn';
-  playPauseBtn.textContent = '[>';
-  playPauseBtn.title = 'Play / Pause';
-  playPauseBtn.style.cssText = `
-    background: none;
-    border: none;
-    color: hsl(var(--foreground));
-    font-family: var(--font-body);
-    font-size: 28px;
-    padding: 0;
-    cursor: pointer;
-    transition: transform 100ms ease;
-  `;
+  const rewindBtn = makeBtn('backBtn', '<<', 'Back 5s');
+  const playBtn = makeBtn('playPauseBtn', '[>', 'Play / Pause');
+  const skipAheadBtn = makeBtn('forwardBtn', '>>', 'Forward 5s');
+  const shuffleBtn = makeBtn('nextBtn', '>>|', 'Next Random Song');
 
-  const forwardBtn = document.createElement('button');
-  forwardBtn.id = 'forwardBtn';
-  forwardBtn.className = 'control-btn';
-  forwardBtn.textContent = '>>';
-  forwardBtn.title = 'Forward 5s';
-  forwardBtn.style.cssText = `
-    background: none;
-    border: none;
-    color: hsl(var(--foreground));
-    font-family: var(--font-body);
-    font-size: 28px;
-    padding: 0;
-    cursor: pointer;
-    transition: transform 100ms ease;
-  `;
-
-  const nextBtn = document.createElement('button');
-  nextBtn.id = 'nextBtn';
-  nextBtn.className = 'control-btn';
-  nextBtn.textContent = '>>|';
-  nextBtn.title = 'Next Random Song';
-  nextBtn.style.cssText = `
-    background: none;
-    border: none;
-    color: hsl(var(--foreground));
-    font-family: var(--font-body);
-    font-size: 28px;
-    padding: 0;
-    cursor: pointer;
-    transition: transform 100ms ease;
-  `;
-
-  controlsRow.appendChild(backBtn);
-  controlsRow.appendChild(playPauseBtn);
-  controlsRow.appendChild(forwardBtn);
-  controlsRow.appendChild(nextBtn);
-
-  // Create progress bar
-  const progressBar = document.createElement('div');
-  progressBar.id = 'progressBar';
-  progressBar.style.cssText = `
+  const bar = document.createElement('div');
+  bar.id = 'progressBar';
+  bar.style.cssText = `
     font-size: 24px;
-    margin-bottom: 0px;
     letter-spacing: 2px;
     font-family: var(--font-body);
     color: hsl(var(--foreground));
   `;
-  progressBar.textContent = '─────────────';
+  bar.textContent = '─────────────';
 
-  // Create status display
-  const statusDiv = document.createElement('div');
-  statusDiv.id = 'status';
-  statusDiv.style.cssText = `
+  const nowPlaying = document.createElement('div');
+  nowPlaying.id = 'status';
+  nowPlaying.style.cssText = `
     -webkit-text-stroke: 7px black;
-    paint-order: stroke fill;  
+    paint-order: stroke fill;
     font-size: 20px;
     color: hsl(var(--foreground));
-    word-wrap: break-word;
     overflow-wrap: break-word;
     max-width: 400px;
     margin: 0 auto;
     font-family: var(--font-body);
   `;
-  statusDiv.textContent = 'No song loaded';
+  nowPlaying.textContent = 'No song loaded';
 
-  // Create hidden audio element
-  const audioPlayer = document.createElement('audio');
-  audioPlayer.id = 'audioPlayer';
-  audioPlayer.style.display = 'none';
+  const audio = document.createElement('audio');
+  audio.id = 'audioPlayer';
+  audio.style.display = 'none';
 
-  playerContainer.appendChild(DividerBar);
-  playerContainer.appendChild(controlsRow);
-  playerContainer.appendChild(progressBar);
-  playerContainer.appendChild(statusDiv);
-  playerContainer.appendChild(audioPlayer);
+  box.append(line, buttonRow, bar, nowPlaying, audio);
 
-  // State variables
-  let livePlaylist = [];
-  let currentSong = "";
-  let onPlayStateChangeCallback = null;
-  let playedInCycle = new Set(); // Track songs played in current cycle
+  let songs = [];
+  let song = '';
+  let tellCd = null;
+  const heard = new Set();
 
-  function pickNextSong() {
-    if (livePlaylist.length === 0) return "";
-
-    // Get the unplayed songs
-    const unplayedSongs = livePlaylist.filter(song => !playedInCycle.has(song));
-
-    let candidatePool;
-    if (unplayedSongs.length > 0) {
-      // Still have unplayed songs
-      candidatePool = unplayedSongs;
-    } else {
-      // All songs have been played, clear played song
-      playedInCycle.clear();
-      candidatePool = livePlaylist;
-    }
-
-    const randomIndex = Math.floor(Math.random() * candidatePool.length);
-    return candidatePool[randomIndex];
+  function setPlaying(on) {
+    playBtn.textContent = on ? 'II' : '[>';
+    if (tellCd) tellCd(on);
   }
 
-  // Update progress bar display
-  function updateasciiProgressBar(percentage) {
-    const dotPosition = Math.round(percentage * BAR_TOTAL_STEPS);
-    
-    let visualBar = "";
-    for (let i = 0; i <= BAR_TOTAL_STEPS; i++) {
-      if (i === dotPosition) {
-        visualBar += "○";
-      } else {
-        visualBar += "─";
-      }
-    }
-    progressBar.textContent = visualBar;
+  function showTitle() {
+    if (song) nowPlaying.textContent = song.replace(/_/g, ' ');
   }
 
-  // Load and play random song
-  async function loadAndPlayRandomSong() {
-    statusDiv.textContent = "Loading...";
-    nextBtn.disabled = true;
-    updateasciiProgressBar(0);
+  // shuffle, but don't repeat anything until every song has been heard
+  function pickSong() {
+    let pool = songs.filter(s => !heard.has(s));
+    if (!pool.length) {
+      heard.clear();
+      pool = songs;
+    }
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  function drawBar(fraction) {
+    const dot = Math.round(fraction * BAR_LEN);
+    let out = '';
+    for (let i = 0; i <= BAR_LEN; i++) out += i === dot ? '○' : '─';
+    bar.textContent = out;
+  }
+
+  async function playSomething() {
+    nowPlaying.textContent = 'Loading...';
+    shuffleBtn.disabled = true;
+    drawBar(0);
 
     try {
-      const listUrl = `https://${USERNAME}.github.io/${REPO_NAME}/songs.txt`;
-      const response = await fetch(listUrl);
-      
-      if (!response.ok) {
-        throw new Error("songs.txt not found.");
-      }
+      const base = `https://${USERNAME}.github.io/${REPO_NAME}`;
+      const res = await fetch(`${base}/songs.txt`);
+      if (!res.ok) throw new Error('songs.txt not found.');
 
-      const textData = await response.text();
-      console.log("Fetched songs.txt:", textData);
-      livePlaylist = textData.split('\n')
-        .map(line => line.trim())
-        .filter(line => line.toLowerCase().endsWith('.mp3'));
+      songs = (await res.text()).split('\n')
+        .map(l => l.trim())
+        .filter(l => l.toLowerCase().endsWith('.mp3'));
+      if (!songs.length) throw new Error('No MP3 files found.');
 
-      if (livePlaylist.length === 0) {
-        throw new Error("No MP3 files found.");
-      }
+      song = pickSong();
+      heard.add(song);
 
-      const nextSong = pickNextSong();
-      currentSong = nextSong || livePlaylist[Math.floor(Math.random() * livePlaylist.length)];
-      
-      // This song has been played
-      playedInCycle.add(currentSong);
-      
-      const streamUrl = `https://${USERNAME}.github.io/${REPO_NAME}/${encodeURIComponent(currentSong)}`;
-      audioPlayer.src = streamUrl;
-      audioPlayer.load();
-      
-      audioPlayer.play().then(() => {
-        statusDiv.textContent = currentSong.replace(/_/g, ' ');
-        playPauseBtn.textContent = "II";
-        nextBtn.disabled = false;
-        if (onPlayStateChangeCallback) onPlayStateChangeCallback(true);
-      }).catch(e => {
-        statusDiv.textContent = currentSong.replace(/_/g, ' ');
-        playPauseBtn.textContent = "[>";
-        nextBtn.disabled = false;
-        if (onPlayStateChangeCallback) onPlayStateChangeCallback(false);
-      });
+      audio.src = `${base}/${encodeURIComponent(song)}`;
+      audio.load();
 
-    } catch (error) {
-      console.error(error);
-      statusDiv.textContent = error.message;
-      nextBtn.disabled = false;
-      if (onPlayStateChangeCallback) onPlayStateChangeCallback(false);
+      // browsers sometimes block autoplay, still show the title if so
+      let started = true;
+      await audio.play().catch(() => { started = false; });
+      showTitle();
+      shuffleBtn.disabled = false;
+      setPlaying(started);
+    } catch (err) {
+      console.error(err);
+      nowPlaying.textContent = err.message;
+      shuffleBtn.disabled = false;
+      if (tellCd) tellCd(false);
     }
   }
 
-  // Button event listeners
-  nextBtn.addEventListener('click', loadAndPlayRandomSong);
+  shuffleBtn.addEventListener('click', playSomething);
 
-  playPauseBtn.addEventListener('click', () => {
-    if (!audioPlayer.src) {
-      loadAndPlayRandomSong();
+  playBtn.addEventListener('click', () => {
+    if (!audio.src) {
+      playSomething();
       return;
     }
-    if (audioPlayer.paused) {
-      audioPlayer.play();
-      playPauseBtn.textContent = "II";
-      if (currentSong) statusDiv.textContent = currentSong.replace(/_/g, ' ');
-      if (onPlayStateChangeCallback) onPlayStateChangeCallback(true);
-    } else {
-      audioPlayer.pause();
-      playPauseBtn.textContent = "[>";
-      if (currentSong) statusDiv.textContent = currentSong.replace(/_/g, ' ');
-      if (onPlayStateChangeCallback) onPlayStateChangeCallback(false);
-    }
+    if (audio.paused) audio.play();
+    else audio.pause();
+    setPlaying(!audio.paused);
+    showTitle();
   });
 
-  backBtn.addEventListener('click', () => {
-    if (!audioPlayer.src) return;
-    audioPlayer.currentTime = Math.max(0, audioPlayer.currentTime - 5);
+  rewindBtn.addEventListener('click', () => {
+    if (!audio.src) return;
+    audio.currentTime = Math.max(0, audio.currentTime - 5);
   });
 
-  forwardBtn.addEventListener('click', () => {
-    if (!audioPlayer.src) return;
-    audioPlayer.currentTime = Math.min(audioPlayer.duration || 9999, audioPlayer.currentTime + 5);
+  skipAheadBtn.addEventListener('click', () => {
+    if (!audio.src) return;
+    audio.currentTime = Math.min(audio.duration || 9999, audio.currentTime + 5);
   });
 
-  // Hover effects for buttons
-  const buttons = [backBtn, playPauseBtn, forwardBtn, nextBtn];
-  buttons.forEach(btn => {
-    btn.addEventListener('mouseenter', () => {
-      btn.style.transform = 'scale(0.95)';
-    });
-    btn.addEventListener('mouseleave', () => {
-      btn.style.transform = 'scale(1)';
-    });
+  audio.addEventListener('timeupdate', () => {
+    if (audio.duration) drawBar(audio.currentTime / audio.duration);
   });
+  audio.addEventListener('ended', playSomething);
 
-  // Time ticker monitor
-  audioPlayer.addEventListener('timeupdate', () => {
-    if (!audioPlayer.duration) return;
-    const currentPercentage = audioPlayer.currentTime / audioPlayer.duration;
-    updateasciiProgressBar(currentPercentage);
-  });
-
-  // play next song on track end
-  audioPlayer.addEventListener('ended', loadAndPlayRandomSong);
-
-  // Public api
   window.MediaPlayer = {
-    getContainer: () => playerContainer,
-    getAudioElement: () => audioPlayer,
-    isPlaying: () => !audioPlayer.paused,
-    getCurrentTime: () => audioPlayer.currentTime,
-    getDuration: () => audioPlayer.duration || 0,
-    onPlayStateChange: (callback) => {
-      onPlayStateChangeCallback = callback;
-    },
-    mount: (element) => {
-      element.appendChild(playerContainer);
-    }
+    getContainer: () => box,
+    getAudioElement: () => audio,
+    isPlaying: () => !audio.paused,
+    getCurrentTime: () => audio.currentTime,
+    getDuration: () => audio.duration || 0,
+    onPlayStateChange: (cb) => { tellCd = cb; },
+    mount: (el) => { el.appendChild(box); }
   };
-
-  console.log('MediaPlayer initialized');
 })();

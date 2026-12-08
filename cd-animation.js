@@ -3,15 +3,15 @@
     return;
   }
 
-  const CHARS = ' .:-=+08#%@▓';
+  const ramp = ' .:-=+08#%@▓';
   const cols = 20;
   const rows = 20;
   const cellSize = 16;
-  const outputStretch = 2;
-  const FRAME_COUNT = 12;
-  const CACHE_KEY = 'cd-animation-frames-v1';
-  localStorage.removeItem(CACHE_KEY); // Clear cache for testing purposes REMOVE LATER
-  // Off canvas drawer wrapper
+  const stretch = 2;
+  const numFrames = 12;
+  const cacheKey = 'cd-animation-frames-v1';
+  localStorage.removeItem(cacheKey); // TODO: remove, forces frames to regenerate every load
+
   const drawer = document.createElement('div');
   drawer.id = 'cd-drawer';
   drawer.style.cssText = `
@@ -26,8 +26,8 @@
     transition: left 0.5s ease-in-out;
   `;
 
-  const arrowPulseStyle = document.createElement('style');
-  arrowPulseStyle.textContent = `
+  const pulseStyle = document.createElement('style');
+  pulseStyle.textContent = `
     @keyframes cdToggleIdlePulse {
       0%, 100% {
         color: white;
@@ -45,14 +45,13 @@
       animation: cdToggleIdlePulse 5s ease-in-out infinite;
     }
   `;
-  document.head.appendChild(arrowPulseStyle);
+  document.head.appendChild(pulseStyle);
 
-  // Toggle arrow
-  const toggleArrow = document.createElement('button');
-  toggleArrow.id = 'cd-toggle-arrow';
-  toggleArrow.textContent = '>\n>';
-  toggleArrow.classList.add('idle-pulse');
-  toggleArrow.style.cssText = `
+  const arrow = document.createElement('button');
+  arrow.id = 'cd-toggle-arrow';
+  arrow.textContent = '>\n>';
+  arrow.classList.add('idle-pulse');
+  arrow.style.cssText = `
     -webkit-text-stroke: 7px black;
     paint-order: stroke fill;  
     position: fixed;
@@ -79,10 +78,9 @@
     transform: translateY(50%);
   `;
 
-  // ascii CD content container
-  const cdContent = document.createElement('div');
-  cdContent.id = 'ascii-cd-drawer-content';
-  cdContent.style.cssText = `
+  const cdBox = document.createElement('div');
+  cdBox.id = 'ascii-cd-drawer-content';
+  cdBox.style.cssText = `
     flex-shrink: 0;
     pointer-events: auto;
   `;
@@ -100,12 +98,11 @@
     padding: 0;
     line-height: 1;
   `;
-  cdContent.appendChild(pre);
+  cdBox.appendChild(pre);
 
-  // Media player container
-  const mediaPlayerWrapper = document.createElement('div');
-  mediaPlayerWrapper.id = 'media-player-wrapper';
-  mediaPlayerWrapper.style.cssText = `
+  const playerSlot = document.createElement('div');
+  playerSlot.id = 'media-player-wrapper';
+  playerSlot.style.cssText = `
     width: 100%;
     margin-top: 0px;
     padding-top: 0px;
@@ -114,44 +111,42 @@
     box-sizing: border-box;
   `;
 
-  // Assembling the drawer
-  drawer.appendChild(cdContent);
-  drawer.appendChild(mediaPlayerWrapper);
+  drawer.appendChild(cdBox);
+  drawer.appendChild(playerSlot);
   document.body.appendChild(drawer);
-  document.body.appendChild(toggleArrow);
+  document.body.appendChild(arrow);
 
-  const image = new Image();
+  const img = new Image();
   let frames = [];
-  let currentFrameIndex = 0;
-  let isDrawerOpen = false;
-  let animationFrameId = null;
-  let isPlayingAudio = false;
-  let hasBeenClicked = false;
+  let frameNum = 0;
+  let isOpen = false;
+  let spinTimer = null;
+  let musicPlaying = false;
 
-  function mapChar(value){
-    const idx = Math.floor((1 - value) * (CHARS.length - 1));
-    return CHARS[idx];
+  function pickChar(value){
+    const idx = Math.floor((1 - value) * (ramp.length - 1));
+    return ramp[idx];
   }
 
-  function generateFrame(angle){
+  function renderFrame(angle){
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.save();
     ctx.translate(canvas.width * 0.5, canvas.height * 0.5);
     ctx.rotate(angle);
-    const scale = Math.min(canvas.width, canvas.height) * 0.65 / Math.max(image.width, image.height);
-    const dw = image.width * scale;
-    const dh = image.height * scale;
-    ctx.drawImage(image, -dw * 0.5, -dh * 0.5, dw, dh);
+    const scale = Math.min(canvas.width, canvas.height) * 0.65 / Math.max(img.width, img.height);
+    const dw = img.width * scale;
+    const dh = img.height * scale;
+    ctx.drawImage(img, -dw * 0.5, -dh * 0.5, dw, dh);
     ctx.restore();
-    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    const pixels = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
     const cellW = cellSize;
     const cellH = cellSize;
-    const alphaGrid = [];
-    const charGrid = [];
+    const alphas = [];
+    const chars = [];
 
     for(let y = 0; y < rows; y++){
-      alphaGrid[y] = [];
-      charGrid[y] = [];
+      alphas[y] = [];
+      chars[y] = [];
       for(let x = 0; x < cols; x++){
         let brightness = 0;
         let alphaSum = 0;
@@ -161,279 +156,255 @@
           for(let sx = 0; sx < cellW; sx++){
             const px = startX + sx;
             const py = startY + sy;
-            const index = (py * canvas.width + px) * 4;
-            const r = imageData[index];
-            const g = imageData[index + 1];
-            const b = imageData[index + 2];
-            const a = imageData[index + 3] / 255;
+            const i = (py * canvas.width + px) * 4;
+            const r = pixels[i];
+            const g = pixels[i + 1];
+            const b = pixels[i + 2];
+            const a = pixels[i + 3] / 255;
             brightness += ((0.2126 * r + 0.7152 * g + 0.0722 * b) / 255) * a;
             alphaSum += a;
           }
         }
-        const pixels = cellW * cellH;
-        const alphaAvg = alphaSum / pixels;
-        alphaGrid[y][x] = alphaAvg;
+        const total = cellW * cellH;
+        const alphaAvg = alphaSum / total;
+        alphas[y][x] = alphaAvg;
         if(alphaAvg == 0){
-          charGrid[y][x] = ' ';
+          chars[y][x] = ' ';
         } else {
-          charGrid[y][x] = mapChar(brightness / Math.max(alphaSum, 1));
+          chars[y][x] = pickChar(brightness / Math.max(alphaSum, 1));
         }
       }
     }
 
-    const externalTransparent = [];
+    // flood fill from the edges so we know which blank cells are outside the disc
+    const outside = [];
     for(let y = 0; y < rows; y++){
-      externalTransparent[y] = [];
+      outside[y] = [];
       for(let x = 0; x < cols; x++){
-        externalTransparent[y][x] = false;
+        outside[y][x] = false;
       }
     }
 
     const stack = [];
-    function pushTransparent(x, y){
+    function markOutside(x, y){
       if(x < 0 || y < 0 || x >= cols || y >= rows) return;
-      if(externalTransparent[y][x]) return;
-      if(alphaGrid[y][x] >= 0.08) return;
-      externalTransparent[y][x] = true;
+      if(outside[y][x]) return;
+      if(alphas[y][x] >= 0.08) return;
+      outside[y][x] = true;
       stack.push([x, y]);
     }
 
     for(let x = 0; x < cols; x++){
-      pushTransparent(x, 0);
-      pushTransparent(x, rows - 1);
+      markOutside(x, 0);
+      markOutside(x, rows - 1);
     }
     for(let y = 0; y < rows; y++){
-      pushTransparent(0, y);
-      pushTransparent(cols - 1, y);
+      markOutside(0, y);
+      markOutside(cols - 1, y);
     }
 
     while(stack.length){
       const [cx, cy] = stack.pop();
-      pushTransparent(cx - 1, cy);
-      pushTransparent(cx + 1, cy);
-      pushTransparent(cx, cy - 1);
-      pushTransparent(cx, cy + 1);
+      markOutside(cx - 1, cy);
+      markOutside(cx + 1, cy);
+      markOutside(cx, cy - 1);
+      markOutside(cx, cy + 1);
     }
 
-    function hasVisibleNeighbor(px, py){
+    function touchesArt(px, py){
       for(let oy = -1; oy <= 1; oy++){
         for(let ox = -1; ox <= 1; ox++){
           if(ox === 0 && oy === 0) continue;
           const nx = px + ox;
           const ny = py + oy;
           if(nx < 0 || ny < 0 || nx >= cols || ny >= rows) continue;
-          if(alphaGrid[ny][nx] >= 0.08) return true;
+          if(alphas[ny][nx] >= 0.08) return true;
         }
       }
       return false;
     }
 
-    let ascii = '';
+    let out = '';
     for(let y = 0; y < rows; y++){
       for(let x = 0; x < cols; x++){
-        const isExternal = externalTransparent[y][x];
-        let char = charGrid[y][x];
-        if(char === ' ' && !isExternal){
-          const cell = `<span class="ascii-cd-cell">&nbsp;</span>`.repeat(outputStretch);
-          ascii += cell;
+        const isOutside = outside[y][x];
+        let ch = chars[y][x];
+        if(ch === ' ' && !isOutside){
+          out += `<span class="ascii-cd-cell">&nbsp;</span>`.repeat(stretch);
           continue;
         }
-        if(char === ' ' && isExternal && hasVisibleNeighbor(x, y)){
-          char = '#';
+        if(ch === ' ' && isOutside && touchesArt(x, y)){
+          ch = '#';
         }
-        const cell = char === ' '
-          ? ' '.repeat(outputStretch)
-          : `<span class="ascii-cd-cell">${char}</span>`.repeat(outputStretch);
-        ascii += cell;
+        out += ch === ' '
+          ? ' '.repeat(stretch)
+          : `<span class="ascii-cd-cell">${ch}</span>`.repeat(stretch);
       }
-      ascii += '\n';
+      out += '\n';
     }
-    return ascii;
+    return out;
   }
 
-  function generateAllFrames(){
+  function buildFrames(){
     frames = [];
-    for(let i = 0; i < FRAME_COUNT; i++){
-      const angle = (i / FRAME_COUNT) * Math.PI * 2;
-      frames.push(generateFrame(angle));
+    for(let i = 0; i < numFrames; i++){
+      const angle = (i / numFrames) * Math.PI * 2;
+      frames.push(renderFrame(angle));
     }
     try {
-      localStorage.setItem(CACHE_KEY, JSON.stringify(frames));
+      localStorage.setItem(cacheKey, JSON.stringify(frames));
     } catch(e) {
-      // localStorage is full or disabled therefore must use in-memory only
+      // storage full or disabled, frames just stay in memory
     }
   }
 
-  function displayFrame(){
+  function showFrame(){
     if(frames.length === 0) return;
-    pre.innerHTML = frames[currentFrameIndex];
-    currentFrameIndex = (currentFrameIndex + 1) % frames.length;
-    updatePositions(); // Update width on every frame to ensure it's accurate
+    pre.innerHTML = frames[frameNum];
+    frameNum = (frameNum + 1) % frames.length;
+    fixWidth();
   }
 
-  function startAnimation(){
-    if(animationFrameId) return;
-    if(!isDrawerOpen || !isPlayingAudio) return; // Cd animates when drawer is open and music is playing
-    displayFrame();
-    animationFrameId = setInterval(displayFrame, 200);
+  function startSpin(){
+    if(spinTimer) return;
+    if(!isOpen || !musicPlaying) return;
+    showFrame();
+    spinTimer = setInterval(showFrame, 200);
   }
 
-  function stopAnimation(){
-    if(animationFrameId) {
-      clearInterval(animationFrameId);
-      animationFrameId = null;
+  function stopSpin(){
+    if(spinTimer) {
+      clearInterval(spinTimer);
+      spinTimer = null;
     }
   }
 
-  function updateAnimationState(){
-    if(isDrawerOpen && isPlayingAudio){
-      startAnimation();
+  function syncSpin(){
+    if(isOpen && musicPlaying){
+      startSpin();
     } else {
-      stopAnimation();
+      stopSpin();
     }
   }
 
-  function loadCD(){
-    if(!image.complete) {
-      setTimeout(loadCD, 200);
+  function loadCd(){
+    if(!img.complete) {
+      setTimeout(loadCd, 200);
       return;
     }
-    // Try and load cached frames
     try {
-      const cached = localStorage.getItem(CACHE_KEY);
+      const cached = localStorage.getItem(cacheKey);
       if(cached){
         frames = JSON.parse(cached);
       }
-    } catch(e) {
-      // Ignore errors because I don't want it crashing
-    }
+    } catch(e) {}
 
-    // Generate frames if not cached
     if(frames.length === 0){
-      generateAllFrames();
+      buildFrames();
     }
 
-    // Set up media player callback if possible
     if(window.MediaPlayer){
-      window.MediaPlayer.onPlayStateChange((isPlaying) => {
-        isPlayingAudio = isPlaying;
-        updateAnimationState();
+      window.MediaPlayer.onPlayStateChange((on) => {
+        musicPlaying = on;
+        syncSpin();
       });
-      // Mount the media player to the drawer
-      window.MediaPlayer.mount(mediaPlayerWrapper);
+      window.MediaPlayer.mount(playerSlot);
     }
 
-    updateAnimationState();
+    syncSpin();
   }
 
-  toggleArrow.addEventListener('click', () => {
-    hasBeenClicked = true;
-    toggleArrow.classList.remove('idle-pulse');
-    toggleArrow.style.animation = 'none';
-    toggleArrow.style.filter = 'none';
-    toggleArrow.style.color = 'hsl(var(--foreground))';
+  arrow.addEventListener('click', () => {
+    arrow.classList.remove('idle-pulse');
+    arrow.style.animation = 'none';
+    arrow.style.filter = 'none';
+    arrow.style.color = 'hsl(var(--foreground))';
 
-    updatePositions(); // Ensure width up to date
-    isDrawerOpen = !isDrawerOpen;
-    const drawerLeft = isDrawerOpen ? 0 : -cdWidth;
+    fixWidth();
+    isOpen = !isOpen;
+    const drawerLeft = isOpen ? 0 : -cdW;
     drawer.style.left = drawerLeft + 'px';
     
-    // Update arrow position after drawer has been positioned
     requestAnimationFrame(() => {
-      updatePositions(); // Measure again just in case the width changed
-      const arrowLeft = Math.max(drawerLeft + cdWidth, 0);
-      toggleArrow.style.left = arrowLeft + 'px';
+      fixWidth();
+      const arrowLeft = Math.max(drawerLeft + cdW, 0);
+      arrow.style.left = arrowLeft + 'px';
     });
     
-    toggleArrow.textContent = isDrawerOpen ? '«' : '»';
+    arrow.textContent = isOpen ? '«' : '»';
     
-    if(isDrawerOpen) {
-      loadCD();
+    if(isOpen) {
+      loadCd();
     }
-    updateAnimationState();
+    syncSpin();
   });
 
-  toggleArrow.addEventListener('mousedown', () => {
-    toggleArrow.style.transform = 'translateX(20%) translateY(50%)';
+  arrow.addEventListener('mousedown', () => {
+    arrow.style.transform = 'translateX(20%) translateY(50%)';
   });
 
-  toggleArrow.addEventListener('mouseup', () => {
-    toggleArrow.style.transform = 'translateY(50%)';
+  arrow.addEventListener('mouseup', () => {
+    arrow.style.transform = 'translateY(50%)';
   });
 
-  toggleArrow.addEventListener('mouseleave', () => {
-    toggleArrow.style.transform = 'translateY(50%)';
+  arrow.addEventListener('mouseleave', () => {
+    arrow.style.transform = 'translateY(50%)';
   });
 
-  // Initialize arrow position at drawer left + cd width
-  let cdWidth = cols * cellSize * outputStretch; 
+  let cdW = cols * cellSize * stretch;
 
-  function updatePositions() {
-    const measuredWidth = pre.offsetWidth;
-    if(measuredWidth > 0) {
-      cdWidth = measuredWidth;
+  function fixWidth() {
+    const measured = pre.offsetWidth;
+    if(measured > 0) {
+      cdW = measured;
     }
-    drawer.style.width = cdWidth + 'px';
+    drawer.style.width = cdW + 'px';
   }
 
-  const updatePositionsOnce = () => {
+  const waitForWidth = () => {
     if(pre.offsetWidth > 0) {
-      updatePositions();
+      fixWidth();
       requestAnimationFrame(() => {
-        updatePositions();
-        requestAnimationFrame(updatePositions);
+        fixWidth();
+        requestAnimationFrame(fixWidth);
       });
     } else {
-      requestAnimationFrame(updatePositionsOnce);
+      requestAnimationFrame(waitForWidth);
     }
   };
   
-  // Set initial positions
-  updatePositionsOnce();
-  drawer.style.left = -cdWidth + 'px';
+  waitForWidth();
+  drawer.style.left = -cdW + 'px';
   requestAnimationFrame(() => {
-    toggleArrow.style.left = '0px';
+    arrow.style.left = '0px';
   });
-  toggleArrow.textContent = '»';
-  if (!hasBeenClicked) {
-    toggleArrow.classList.add('idle-pulse');
-  }
-  if (!hasBeenClicked) {
-    toggleArrow.classList.add('idle-pulse');
-  }
+  arrow.textContent = '»';
   
-  // Bind the load event before setting the source image path
-  image.onload = function() {
-    // Generate frames once the image is in memory
+  img.onload = function() {
     try {
-      const cached = localStorage.getItem(CACHE_KEY);
+      const cached = localStorage.getItem(cacheKey);
       if (cached) {
         frames = JSON.parse(cached);
-        console.log('Found cd cached frames')
       }
     } catch(e) {}
 
     if (frames.length === 0) {
-      console.log('Did not find cd cached frames, building...')
-      generateAllFrames();
+      buildFrames();
     }
 
-    // Lock down visual metrics
-    updatePositions();
-    currentFrameIndex = 0;
-    displayFrame();
+    fixWidth();
+    frameNum = 0;
+    showFrame();
 
-    // Attach media hooks safely
     if (window.MediaPlayer) {
-      window.MediaPlayer.onPlayStateChange((isPlaying) => {
-        isPlayingAudio = isPlaying;
-        updateAnimationState();
+      window.MediaPlayer.onPlayStateChange((on) => {
+        musicPlaying = on;
+        syncSpin();
       });
-      window.MediaPlayer.mount(mediaPlayerWrapper);
+      window.MediaPlayer.mount(playerSlot);
     }
-    updateAnimationState();
+    syncSpin();
   };
 
-  // Trigger image loading
-  image.src = './images/cd.svg';
+  img.src = './images/cd.svg';
 })();

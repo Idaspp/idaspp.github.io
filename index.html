@@ -11,32 +11,12 @@
         theme: {
           extend: {
             colors: {
-              border: 'hsl(var(--border))',
-              input: 'hsl(var(--input))',
-              ring: 'hsl(var(--ring))',
               background: 'hsl(var(--background))',
               foreground: 'hsl(var(--foreground))',
-              muted: 'hsl(var(--muted))',
-              primary: {
-                DEFAULT: 'hsl(var(--primary))',
-                foreground: 'hsl(var(--primary-foreground))',
-              },
-              accent: {
-                DEFAULT: 'hsl(var(--accent))',
-                foreground: 'hsl(var(--accent-foreground))',
-              },
-              destructive: {
-                DEFAULT: 'hsl(var(--destructive))',
-                foreground: 'hsl(var(--destructive-foreground))',
-              },
-              page: 'hsl(var(--page))',
-              panel: 'hsl(var(--panel))',
-              'logo-fill': 'hsl(var(--logo-fill))',
+              accent: 'hsl(var(--accent))',
             },
             fontFamily: {
-              sans: ['system-ui', 'sans-serif'],
               body: ["'VT323'", 'monospace'],
-              display: ["'Press Start 2P'", 'monospace'],
             },
           },
         },
@@ -67,18 +47,10 @@
       :root {
         --background: 0 0% 0%;
         --foreground: 0 0% 81%;
-        --primary: 0 0% 82%;
-        --primary-foreground: 0 0% 0%;
         --accent: 0 0% 60%;
-        --accent-foreground: 0 0% 0%;
         --muted: 0 0% 54%;
-        --page: 0 0% 0%;
         --panel: 0 0% 2%;
-        --logo-fill: 0 0% 82%;
         --border: 0 0% 81%;
-        --input: 0 0% 81%;
-        --ring: 0 0% 82%;
-        --radius: 0px;
         --font-body: 'VT323', monospace;
         --font-display: 'Press Start 2P', monospace;
       }
@@ -142,9 +114,6 @@
         text-shadow: 0 0 2px hsl(var(--foreground));
         will-change: transform, opacity;
       }
-      body {
-        background-color: hsl(var(--background));
-      }
       #footer .font-body {
         font-size: 0.7rem;
       }
@@ -165,7 +134,7 @@
         position: absolute;
         top: -102px;
         left: 0;
-        width: 260px; /* Made the box wider so the cat has room to move right */
+        width: 260px;
         height: 150px;
         cursor: default;
         z-index: 1;
@@ -335,16 +304,6 @@
         #media-player {
           display: none !important;
         }
-
-        #ascii-cd-raster-container {
-          position: static;
-          background: transparent;
-          border: none;
-          border-radius: 0;
-          padding: 0;
-          z-index: auto;
-          pointer-events: auto;
-        }
       }
 
       body,
@@ -361,7 +320,6 @@
         word-break: normal;
       }
 
-      /* Settings Popup Styles */
       .settings-trigger {
         position: fixed;
         bottom: 1rem;
@@ -435,26 +393,6 @@
         letter-spacing: 0.12em;
         text-transform: uppercase;
         color: hsl(var(--foreground));
-      }
-
-      .settings-close {
-        background: none;
-        border: none;
-        color: hsl(var(--foreground));
-        font-size: 0.85rem;
-        cursor: pointer;
-        width: 1.5rem;
-        height: 1.5rem;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        border-radius: 4px;
-        transition: background 0.2s ease;
-        margin-left: auto;
-      }
-
-      .settings-close:hover {
-        background: hsl(var(--background));
       }
 
       .settings-body {
@@ -560,7 +498,7 @@
         color: hsl(var(--foreground));
       }
 
-      /* Ensure loading screen is always first thing shown */
+      /* loading screen stays on top until the fire burns off */
       body {
         overflow: hidden;
       }
@@ -676,7 +614,6 @@
             style="max-width: 680px; margin: 0 auto"
           >
             <div class="animation-container" id="catBox">
-    <!-- Cat Pocket -->
     <div class="cat-pocket">
       <pre class="cat-black">          ██   ██
          ■███████■
@@ -688,9 +625,7 @@
            )=*=(</pre>
     </div>
 
-    <!-- Claws Pocket -->
     <div class="claws-pocket">
-      <!-- Added the exact same 10 spaces here so they match perfectly -->
       <pre class="cat-claws">        __       __
         "`       `"</pre>
     </div>
@@ -710,7 +645,7 @@
       return aspectRatio < 1.15 && shortSide < 900;
     }
 
-    // Mount media player after scripts load
+    // media player only mounts on desktop, mobile hides the drawer
     document.addEventListener('DOMContentLoaded', function() {
       if (isMobileViewport()) {
         return;
@@ -724,7 +659,6 @@
       }
     });
   </script>
-            <!-- Menu buttons -->
             <div class="border-b border-foreground px-2 py-2">
               <div class="flex flex-wrap items-center justify-center gap-2">
                 <a href="#main" class="menu-button ascii-menu-btn">
@@ -742,7 +676,6 @@
               </div>
             </div>
             <div id="page-content">
-            <!-- Header row -->
             <div
               class="border-b border-foreground flex items-center justify-between px-2 pt-2 pb-1"
             >
@@ -752,11 +685,9 @@
               >
               <span class="text-foreground">: :</span>
             </div>
-            <!-- Second header -->
             <div
               class="border-b border-foreground text-center py-2 px-4 text-foreground"
             >··General Information··</div>
-            <!-- Introduction -->
             <div
               class="border-b border-foreground flex items-center px-3 py-2 gap-2"
             >
@@ -764,7 +695,6 @@
               <span class="text-foreground flex-1">[ Hello, I'm Ida!</span>
               <span class="text-foreground">]</span>
             </div>
-            <!-- Interests -->
             <div
               class="border-b border-foreground flex items-center px-3 py-2 gap-2"
             >
@@ -774,7 +704,6 @@
               >
               <span class="text-foreground">]</span>
             </div>
-            <!-- Known languages -->
             <div
               class="border-b border-foreground flex items-center px-3 py-2 gap-2"
               >
@@ -782,7 +711,6 @@
               <span class="text-foreground flex-1">[ C++, Python, Luau, Java, </span>
               <span class="text-foreground">]</span>
             </div>
-            <!-- Description -->
             <div class="border-b border-foreground flex px-3 py-2 gap-2">
               <span class="text-foreground w-15 shrink-0 pt-0"
                 >Description:</span
@@ -795,7 +723,6 @@
                 <span>]</span>
               </div>
             </div>
-            <!-- Contanct -->
             <div
               class="border-b border-foreground flex items-center px-3 py-2 gap-2"
               >
@@ -804,7 +731,6 @@
               <span class="text-foreground flex-1">I am always open to collaborate, chat, and do commisions! Please, do not hesitate to contact me.</span>
               <span class="text-foreground">]</span>
             </div>
-            <!-- Statuses -->
             <div
               class="border-b border-foreground flex items-center px-3 py-2 gap-4 flex-wrap"
             >
@@ -895,7 +821,6 @@ Y</pre>
           <div class="border-b border-foreground px-3 py-4 text-foreground">
           <div class="timeline">
 
-            <!-- Newest: Deepwoken Sharko video. Replace the placeholder with the YouTube video ID. -->
             <article class="tl-item tl-flow-item">
               <div class="tl-media">
                 <h3 class="tl-title">Deepwoken Sharko</h3>
@@ -909,7 +834,6 @@ Y</pre>
               <p class="tl-desc">The Deepwoken Sharko is Destroyman III from deepwoken as a desktop pet.<br><br>He can talk to you, ask questions, shout at you if you're inactive, and has an epic bossfight where he attacks you with elements of the windows ui. This is a python application built on pyqt6.<br><br> To test the latest, version, download the required libraries and clone <a class="inline-link" href="https://github.com/icantevensee/deepwoken-sharko/tree/Stable_Experimental_Content">this branch</a>.</p>
             </article>
 
-            <!-- Isle System: add one video frame for each video; replace each placeholder ID. -->
             <article class="tl-item tl-flow-item">
               <div class="tl-media">
                 <h3 class="tl-title">Isle System</h3>
@@ -938,7 +862,7 @@ Y</pre>
               <p class="tl-desc">A procedural dungeon generation system that utilizes a cell-based layout and a* pathfinding for corridors.<br><br>The basic idea is that it first spawns a bunch of rooms and moves them away from eachother until none are clipping, then it uses a pathfinding algorithm to connect rooms. Finally, it checks if all rooms are connected, and generates new corridors between unconnected sections until all are connected to the network.<br><br> To learn more about how it works, watch <a class="inline-link" href="https://www.youtube.com/watch?v=TPvxWIKHE6Q">this video</a>.</p>
             </article>
 
-            <!-- Oldest: Love2D game (html export). Loads only when "play" is clicked. -->
+            <!-- game only loads once play is clicked -->
             <article class="tl-item tl-game-item">
               <div class="tl-media">
                 <h3 class="tl-title">Cat of Ascii</h3>
@@ -1017,12 +941,11 @@ Y</pre>
         </div>
       </section>
 
-      <!-- Settings Popup Trigger -->
+      <!-- Settings -->
       <button id="settings-trigger" class="settings-trigger" aria-label="Open settings">
         ⚙
       </button>
 
-      <!-- Settings Popup -->
       <div id="settings-popup" class="settings-popup">
         <div class="settings-popup-content">
           <div class="settings-header">
@@ -1095,8 +1018,7 @@ Y</pre>
           if (window.wrapAsciiHoverText) {
             window.wrapAsciiHoverText(contentContainer);
           }
-          
-          // Setup ascii art hover effect for about page
+
           if (page === 'about') {
             const left = setupAsciiHover('about-ascii-container-left', 'about-ascii-art-left', 'about-oc-art-left');
             const right = setupAsciiHover('about-ascii-container', 'about-ascii-art', 'about-oc-art');
@@ -1224,56 +1146,32 @@ Y</pre>
           document.body.classList.toggle('terminal-cursor-hidden', shouldHide);
         };
 
-        // Settings Popup Functionality
+        // settings popup
         const settingsTrigger = document.getElementById('settings-trigger');
         const settingsPopup = document.getElementById('settings-popup');
         const freezeBgToggle = document.getElementById('freeze-bg-toggle');
 
-        let isBgFrozen = false;
-        let originalTimeIncrement = 1; // Store original time increment value
+        const setFrozen = (frozen) => {
+          window.isBgFrozen = frozen;
+          freezeBgToggle.textContent = (frozen ? '☑' : '☐') + ' Freeze animated background';
+        };
 
-        // Open settings popup
         settingsTrigger.addEventListener('click', () => {
           settingsPopup.classList.toggle('open');
         });
 
-        // Close popup when clicking outside
         document.addEventListener('click', (e) => {
           if (!settingsPopup.contains(e.target) && !settingsTrigger.contains(e.target)) {
             settingsPopup.classList.remove('open');
           }
         });
 
-        // Freeze background toggle
         freezeBgToggle.addEventListener('click', () => {
-          isBgFrozen = !isBgFrozen;
-
-          // Update the visual state
-          freezeBgToggle.textContent = isBgFrozen ? '☑ Freeze animated background' : '☐ Freeze animated background';
-
-          // Find the ascii-bg script and modify its time increment
-          const asciiBgScript = document.querySelector('script[src*="ascii-bg.js"]');
-          if (asciiBgScript) {
-            // We'll need to modify the ascii-bg.js behavior directly
-            // Let's create a flag that the background script can check
-            window.isBgFrozen = isBgFrozen;
-
-            // Also store this in localStorage for persistence
-            localStorage.setItem('idaspp-bg-frozen', isBgFrozen);
-          }
+          setFrozen(!window.isBgFrozen);
+          localStorage.setItem('idaspp-bg-frozen', window.isBgFrozen);
         });
 
-        // Load saved setting on startup
-        const savedSetting = localStorage.getItem('idaspp-bg-frozen');
-        if (savedSetting === 'true') {
-          isBgFrozen = true;
-          freezeBgToggle.textContent = '☑ Freeze animated background';
-          window.isBgFrozen = true;
-        } else {
-          isBgFrozen = false;
-          freezeBgToggle.textContent = '☐ Freeze animated background';
-          window.isBgFrozen = false;
-        }
+        setFrozen(localStorage.getItem('idaspp-bg-frozen') === 'true');
 
         document.addEventListener('pointerover', (event) => {
           const char = event.target instanceof Element ? event.target.closest('.hover-char') : null;

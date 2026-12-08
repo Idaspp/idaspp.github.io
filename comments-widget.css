@@ -59,8 +59,6 @@ a.inline-link:focus-visible,
 a.inline-link:hover .hover-char,
 a.inline-link:focus-visible .hover-char { color: #b2d0ff; }
 
-.a.inline-link { display: none; }
-
 #comments-panel {
   padding: 0.8rem;
   border: 1px solid hsl(var(--foreground));
